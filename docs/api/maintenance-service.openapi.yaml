@@ -1,0 +1,691 @@
+openapi: 3.0.3
+info:
+  title: Maintenance Service API
+  version: 1.0.0
+  description: Planification et suivi des interventions, alertes préventives.
+servers:
+  - url: http://localhost:8083
+    description: Local
+security:
+  - bearerAuth: []
+tags:
+  - name: Maintenance
+paths:
+  /api/v1/plans:
+    get:
+      operationId: listPlans
+      summary: Plans de maintenance
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+        - utilisateur
+      parameters:
+        - name: vehicleId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaintenancePlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createPlan
+      summary: Créer un plan
+      x-required-roles:
+        - admin
+        - manager
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenancePlanCreate'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenancePlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/plans/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPlan
+      summary: Détail d'un plan
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+        - utilisateur
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenancePlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updatePlan
+      summary: Modifier un plan
+      x-required-roles:
+        - admin
+        - manager
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenancePlanUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenancePlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deletePlan
+      summary: Supprimer un plan
+      x-required-roles:
+        - admin
+      responses:
+        '204':
+          description: Supprimé
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/interventions:
+    get:
+      operationId: listInterventions
+      summary: Lister les interventions
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+        - utilisateur
+      parameters:
+        - name: vehicleId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PLANNED
+              - IN_PROGRESS
+              - COMPLETED
+              - CANCELLED
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: scheduleIntervention
+      summary: Planifier une intervention
+      x-required-roles:
+        - admin
+        - manager
+      description: Publie MaintenanceScheduled sur maintenance.events (déclenche la saga de mise en maintenance
+        du véhicule).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionCreate'
+      responses:
+        '201':
+          description: Créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intervention'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/interventions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getIntervention
+      summary: Détail
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+        - utilisateur
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intervention'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateIntervention
+      summary: Modifier (si PLANNED)
+      x-required-roles:
+        - admin
+        - manager
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intervention'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/interventions/{id}/start:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: startIntervention
+      summary: Démarrer
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+      description: Publie MaintenanceStarted.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intervention'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/interventions/{id}/complete:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: completeIntervention
+      summary: Terminer
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+      description: Publie MaintenanceCompleted ; met à jour le plan associé.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionComplete'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intervention'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/interventions/{id}/cancel:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: cancelIntervention
+      summary: Annuler
+      x-required-roles:
+        - admin
+        - manager
+      description: Publie MaintenanceCancelled (compensation de la saga).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intervention'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT émis par Keycloak (realm fleet). Rôles lus dans realm_access.roles.
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Sort:
+      name: sort
+      in: query
+      schema:
+        type: string
+      description: Format champ,asc|desc (ex. createdAt,desc)
+  responses:
+    BadRequest:
+      description: Requête invalide
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: JWT absent ou invalide
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Rôle insuffisant
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Conflit avec l'état actuel
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: Règle métier non respectée
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+      required:
+        - title
+        - status
+    MaintenancePlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        vehicleId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - OIL_CHANGE
+            - TIRES
+            - BRAKES
+            - INSPECTION
+            - BATTERY
+            - OTHER
+        description:
+          type: string
+        intervalKm:
+          type: integer
+          minimum: 1
+        intervalDays:
+          type: integer
+          minimum: 1
+        lastDoneKm:
+          type: integer
+        lastDoneOn:
+          type: string
+          format: date
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+        - id
+        - vehicleId
+        - type
+        - active
+    MaintenancePlanCreate:
+      type: object
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - OIL_CHANGE
+            - TIRES
+            - BRAKES
+            - INSPECTION
+            - BATTERY
+            - OTHER
+        description:
+          type: string
+        intervalKm:
+          type: integer
+          minimum: 1
+        intervalDays:
+          type: integer
+          minimum: 1
+      required:
+        - vehicleId
+        - type
+    MaintenancePlanUpdate:
+      type: object
+      properties:
+        description:
+          type: string
+        intervalKm:
+          type: integer
+          minimum: 1
+        intervalDays:
+          type: integer
+          minimum: 1
+        active:
+          type: boolean
+    Intervention:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        vehicleId:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - OIL_CHANGE
+            - TIRES
+            - BRAKES
+            - INSPECTION
+            - BATTERY
+            - OTHER
+            - REPAIR
+        status:
+          type: string
+          enum:
+            - PLANNED
+            - IN_PROGRESS
+            - COMPLETED
+            - CANCELLED
+        scheduledAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        technicianId:
+          type: string
+          format: uuid
+        mileageAtService:
+          type: integer
+          minimum: 0
+        cost:
+          type: number
+          minimum: 0
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        version:
+          type: integer
+          format: int64
+      required:
+        - id
+        - vehicleId
+        - type
+        - status
+        - scheduledAt
+    InterventionCreate:
+      type: object
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - OIL_CHANGE
+            - TIRES
+            - BRAKES
+            - INSPECTION
+            - BATTERY
+            - OTHER
+            - REPAIR
+        scheduledAt:
+          type: string
+          format: date-time
+        technicianId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+      required:
+        - vehicleId
+        - type
+        - scheduledAt
+    InterventionUpdate:
+      type: object
+      properties:
+        scheduledAt:
+          type: string
+          format: date-time
+        technicianId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+    InterventionComplete:
+      type: object
+      properties:
+        mileageAtService:
+          type: integer
+          minimum: 0
+        cost:
+          type: number
+          minimum: 0
+        notes:
+          type: string
+      required:
+        - mileageAtService
+    InterventionPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Intervention'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
