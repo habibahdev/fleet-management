@@ -1,0 +1,375 @@
+# API Gateway - schéma GraphQL (agrégation des services)
+# Authentification : jwt keycloak ; rôles : admin, manager, technicien, utilisateur
+
+scalar DateTime
+scalar Date
+scalar UUID
+scalar JSON
+
+# --- enums ---
+enum VehicleStatus { AVAILABLE IN_USE MAINTENANCE OUT_OF_SERVICE }
+enum FuelType { PETROL DIESEL ELECTRIC HYBRID GPL }
+enum DriverStatus { ACTIVE SUSPENDED INACTIVE }
+enum LicenseCategory { A B BE C CE D DE }
+enum LicenseStatus { VALID EXPIRED SUSPENDED REVOKED }
+enum AssignmentStatus { ACTIVE ENDED CANCELLED }
+enum MaintenanceType { OIL_CHANGE TIRES BRAKES INSPECTION BATTERY REPAIR OTHER }
+enum InterventionStatus { PLANNED IN_PROGRESS COMPLETED CANCELLED }
+enum GeofenceType { ALLOWED FORBIDDEN }
+enum AlertType { GEOFENCE_VIOLATION MAINTENANCE_DUE LICENSE_EXPIRING SPEEDING VEHICLE_STATUS OTHER }
+enum AlertSeverity { INFO WARNING CRITICAL }
+enum AlertStatus { OPEN ACKNOWLEDGED RESOLVED }
+enum NotificationStatus { PENDING SENT READ FAILED }
+
+# --- type ---
+type Vehicle {
+    id: UUID!
+    registrationNumber: String!
+    vin: String!
+    brand: String!
+    model: String!
+    manufactureYear: Int!
+    fuelType: FuelType!
+    color: String!
+    status: VehicleStatus!
+    mileageKm: Int!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    statusHistory: [VehicleStatusChange!]!
+    currentDriver: Driver
+    interventions(status: InterventionStatus, limit: Int = 10): [Intervention!]!
+    lastPosition: Position
+    openAlerts: [Alert!]!
+}
+
+type VehicleStatusChange {
+    oldStatus: VehicleStatus
+    newStatus: VehicleStatus!
+    reason: String
+    changedBy: String
+    changedAt: DateTime!
+}
+
+type Driver {
+    id: UUID!
+    firstName: String!
+    lastName: String!
+    email: String!
+    phone: String
+    birthDate: Date!
+    status: DriverStatus!
+    licenses: [License!]!
+    currentVehicle: Vehicle
+}
+
+type License {
+    id: UUID!
+    licenseNumber: String!
+    category: LicenseCategory!
+    issuingCountry: String!
+    issuedOn: Date!
+    expiresOn: Date!
+    status: LicenseStatus!
+}
+
+type Assignment {
+    id: UUID!
+    driver: Driver!
+    vehicle: Vehicle!
+    startAt: DateTime!
+    endAt: DateTime
+    status: AssignmentStatus!
+}
+
+type MaintenancePlan {
+    id: UUID!
+    vehicle: Vehicle!
+    type: MaintenanceType!
+    description: String
+    intervalKm: Int
+    intervalDays: Int
+    lastDoneKm: Int
+    lastDoneOn: Date
+    active: Boolean!
+}
+
+type Intervention {
+    id: UUID!
+    vehicle: Vehicle!
+    plan: MaintenancePlan
+    type: MaintenanceType!
+    status: InterventionStatus!
+    scheduledAt: DateTime!
+    startedAt: DateTime
+    completedAt: DateTime
+    technicianId: UUID
+    mileageAtService: Int
+    cost: Float
+    notes: String
+}
+
+type Position {
+    vehicleId: UUID!
+    vehicle: Vehicle
+    time: DateTime!
+    latitude: Float!
+    longitude: Float!
+    speedKmh: Float
+    heading: Int
+}
+
+type Geofence {
+    id: UUID!
+    name: String!
+    type: GeofenceType!
+    area: JSON!
+    active: Boolean!
+    vehicles: [Vehicle!]!
+}
+
+type Alert {
+    id: UUID!
+    type: AlertType!
+    severity: AlertSeverity!
+    status: AlertStatus!
+    vehicle: Vehicle
+    driver: Driver
+    message: String!
+    payload: JSON
+    createdAt: DateTime!
+    acknowledgedAt: DateTime
+    resolvedAt: DateTime
+}
+
+type Notification {
+    id: UUID!
+    alert: Alert!
+    status: NotificationStatus!
+    createdAt: DateTime!
+    readAt: DateTime
+}
+
+type FleetStats {
+    totalVehicles: Int!
+    availableVehicles: Int!
+    inUseVehicles: Int!
+    inMaintenanceVehicles: Int!
+    openAlerts: Int!
+    criticalAlerts: Int!
+    interventionsPlanned: Int!
+}
+
+# --- pagination ---
+type PageInfo {
+    page: Int!
+    size: Int!
+    totalElements: Int!
+    totalPages: Int!
+}
+
+type VehiclePage {
+    content: [Vehicle!]!
+    pageInfo: PageInfo!
+}
+
+type DriverPage {
+    content: [Driver!]!
+    pageInfo: PageInfo!
+}
+
+type AssignmentPage {
+    content: [Assignment!]!
+    pageInfo: PageInfo!
+}
+
+type InterventionPage {
+    content: [Intervention!]!
+    pageInfo: PageInfo!
+}
+
+type AlertPage {
+    content: [Alert!]!
+    pageInfo: PageInfo!
+}
+
+type NotificationPage {
+    content: [Notification!]!
+    pageInfo: PageInfo!
+}
+
+input PageInput {
+    page: Int = 0
+    size: Int = 20
+    sort: String
+}
+
+# --- filters ---
+input VehicleFilter {
+    status: VehicleStatus
+    brand: String
+    q: String
+}
+
+input DriverFilter {
+    status: DriverStatus
+    q: String
+}
+
+input AssignmentFilter {
+    driverId: UUID
+    vehicleId: UUID
+    status: AssignmentStatus
+}
+
+input InterventionFilter {
+    vehicleId: UUID
+    status: InterventionStatus
+    from: DateTime
+    to: DateTime
+}
+
+input AlertFilter {
+    status: AlertStatus
+    severity: AlertSeverity
+    type: AlertType
+    vehicleId: UUID
+}
+
+# --- input de mutation ---
+input VehicleInput {
+    registrationNumber: String!
+    vin: String!
+    brand: String!
+    model: String!
+    manufactureYear: Int!
+    fuelType: FuelType!
+    color: String
+    mileageKm: Int
+}
+
+input VehicleUpdateInput {
+    registrationNumber: String!
+    brand: String!
+    model: String!
+    manufactureYear: Int!
+    fuelType: FuelType!
+    color: String
+    mileageKm: Int
+}
+
+input DriverInput {
+    firstName: String!
+    lastName: String!
+    email: String!
+    phone: String
+    birthDate: Date!
+    keycloakUserId: UUID
+}
+input DriverUpdateInput {
+    firstName: String!
+    lastName: String!
+    email: String!
+    phone: String
+    birthDate: Date!
+    status: DriverStatus!
+}
+
+input LicenseInput {
+    licenseNumber: String!
+    category: LicenseCategory!
+    issuingCountry: String
+    issuedOn: Date!
+    expiresOn: Date!
+}
+
+input AssignmentInput {
+    driverId: UUID!
+    vehicleId: UUID!
+    startAt: DateTime
+}
+
+input MaintenancePlanInput {
+    vehicleId: UUID!
+    type: MaintenanceType!
+    description: String
+    intervalKm: Int
+    intervalDays: Int
+}
+
+input InterventionInput {
+    vehicleId: UUID!
+    planId: UUID
+    type: MaintenanceType!
+    scheduledAt: DateTime!
+    technicianId: UUID
+    notes: String
+}
+
+input InterventionCompletionInput {
+    mileageAtService: Int!
+    cost: Float
+    notes: String
+}
+
+input GeofenceInput {
+    name: String!
+    type: GeofenceType!
+    area: JSON!
+    active: Boolean = true
+    vehicleIds: [UUID!]
+}
+
+# --- query, mutation, subscription ---
+type Query {
+    vehicle(id: UUID!): Vehicle
+    vehicles(filter: VehicleFilter, page: PageInput): VehiclePage!
+    driver(id: UUID!): Driver
+    drivers(filter: DriverFilter, page: PageInput): DriverPage!
+    assignments(filter: AssignmentFilter, page: PageInput): AssignmentPage!
+    maintenancePlans(vehicleId: UUID): [MaintenancePlan!]!
+    interventions(filter: InterventionFilter, page: PageInput): InterventionPage!
+    vehiclePositions(vehicleId: UUID!, from: DateTime, to: DateTime, limit: Int = 1000): [Position!]!
+    latestPositions: [Position!]!
+    geofences: [Geofence!]!
+    alerts(filter: AlertFilter, page: PageInput): AlertPage!
+    myNotifications(status: NotificationStatus, page: PageInput): NotificationPage!
+    fleetStats: FleetStats!
+}
+
+type Mutation {
+    # Véhicules (admin, manager ; deleteVehicle : admin ; changeVehicleStatus : + technicien)
+    createVehicle(input: VehicleInput!): Vehicle!
+    updateVehicle(id: UUID!, input: VehicleUpdateInput!): Vehicle!
+    changeVehicleStatus(id: UUID!, status: VehicleStatus!, reason: String): Vehicle!
+    deleteVehicle(id: UUID!): Boolean!
+
+    # Conducteurs (admin, manager ; deleteDriver : admin)
+    createDriver(input: DriverInput!): Driver!
+    updateDriver(id: UUID!, input: DriverUpdateInput!): Driver!
+    deleteDriver(id: UUID!): Boolean!
+    addLicense(driverId: UUID!, input: LicenseInput!): License!
+    assignDriver(input: AssignmentInput!): Assignment!
+    endAssignment(id: UUID!): Assignment!
+
+    # Maintenance (planification : admin, manager ; exécution : + technicien)
+    createMaintenancePlan(input: MaintenancePlanInput!): MaintenancePlan!
+    scheduleIntervention(input: InterventionInput!): Intervention!
+    startIntervention(id: UUID!): Intervention!
+    completeIntervention(id: UUID!, input: InterventionCompletionInput!): Intervention!
+    cancelIntervention(id: UUID!): Intervention!
+
+    # Localisation (admin, manager ; deleteGeofence : admin)
+    createGeofence(input: GeofenceInput!): Geofence!
+    updateGeofence(id: UUID!, input: GeofenceInput!): Geofence!
+    deleteGeofence(id: UUID!): Boolean!
+
+    # Alertes (admin, manager, technicien)
+    acknowledgeAlert(id: UUID!): Alert!
+    resolveAlert(id: UUID!): Alert!
+    markNotificationRead(id: UUID!): Boolean!
+}
+
+type Subscription {
+    vehiclePositionUpdated(vehicleId: UUID): Position!
+    alertCreated(minSeverity: AlertSeverity = INFO): Alert!
+}
