@@ -1,0 +1,532 @@
+openapi: 3.0.3
+info:
+  title: Vehicle Service API
+  version: 1.0.0
+  description: 'Gestion du parc automobile : CRUD, statut, historique.'
+servers:
+  - url: http://localhost:8081
+    description: Local
+security:
+  - bearerAuth: []
+tags:
+  - name: Vehicles
+paths:
+  /api/v1/vehicles:
+    get:
+      operationId: listVehicles
+      summary: Lister les véhicules
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+        - utilisateur
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - AVAILABLE
+              - IN_USE
+              - MAINTENANCE
+              - OUT_OF_SERVICE
+        - name: brand
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Recherche texte (immatriculation, marque, modèle)
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehiclePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createVehicle
+      summary: Créer un véhicule
+      x-required-roles:
+        - admin
+        - manager
+      description: Publie VehicleCreated sur vehicle.events.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleCreate'
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/vehicles/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getVehicle
+      summary: Détail d'un véhicule
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+        - utilisateur
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateVehicle
+      summary: Modifier un véhicule
+      x-required-roles:
+        - admin
+        - manager
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteVehicle
+      summary: Supprimer un véhicule
+      x-required-roles:
+        - admin
+      responses:
+        '204':
+          description: Supprimé
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/vehicles/{id}/status:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: changeVehicleStatus
+      summary: Changer le statut
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+      description: Publie VehicleStatusChanged sur vehicle.events.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleStatusChange'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/vehicles/{id}/status-history:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getVehicleStatusHistory
+      summary: Historique des statuts
+      x-required-roles:
+        - admin
+        - manager
+        - technicien
+        - utilisateur
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VehicleStatusHistoryEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT émis par Keycloak (realm fleet). Rôles lus dans realm_access.roles.
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Sort:
+      name: sort
+      in: query
+      schema:
+        type: string
+      description: Format champ,asc|desc (ex. createdAt,desc)
+  responses:
+    BadRequest:
+      description: Requête invalide
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: JWT absent ou invalide
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Rôle insuffisant
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Conflit avec l'état actuel
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: Règle métier non respectée
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+      required:
+        - title
+        - status
+    Vehicle:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        registrationNumber:
+          type: string
+          maxLength: 20
+          example: AB-123-CD
+        vin:
+          type: string
+          minLength: 17
+          maxLength: 17
+        brand:
+          type: string
+          maxLength: 60
+        model:
+          type: string
+          maxLength: 60
+        manufactureYear:
+          type: integer
+          minimum: 1990
+          maximum: 2100
+        fuelType:
+          type: string
+          enum:
+            - PETROL
+            - DIESEL
+            - ELECTRIC
+            - HYBRID
+            - LPG
+        color:
+          type: string
+          maxLength: 30
+        mileageKm:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum:
+            - AVAILABLE
+            - IN_USE
+            - MAINTENANCE
+            - OUT_OF_SERVICE
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        version:
+          type: integer
+          format: int64
+      required:
+        - id
+        - registrationNumber
+        - vin
+        - brand
+        - model
+        - manufactureYear
+        - fuelType
+        - status
+        - mileageKm
+    VehicleCreate:
+      type: object
+      properties:
+        registrationNumber:
+          type: string
+          maxLength: 20
+          example: AB-123-CD
+        brand:
+          type: string
+          maxLength: 60
+        model:
+          type: string
+          maxLength: 60
+        manufactureYear:
+          type: integer
+          minimum: 1990
+          maximum: 2100
+        fuelType:
+          type: string
+          enum:
+            - PETROL
+            - DIESEL
+            - ELECTRIC
+            - HYBRID
+            - LPG
+        color:
+          type: string
+          maxLength: 30
+        mileageKm:
+          type: integer
+          minimum: 0
+        vin:
+          type: string
+          minLength: 17
+          maxLength: 17
+      required:
+        - registrationNumber
+        - vin
+        - brand
+        - model
+        - manufactureYear
+        - fuelType
+    VehicleUpdate:
+      type: object
+      properties:
+        registrationNumber:
+          type: string
+          maxLength: 20
+          example: AB-123-CD
+        brand:
+          type: string
+          maxLength: 60
+        model:
+          type: string
+          maxLength: 60
+        manufactureYear:
+          type: integer
+          minimum: 1990
+          maximum: 2100
+        fuelType:
+          type: string
+          enum:
+            - PETROL
+            - DIESEL
+            - ELECTRIC
+            - HYBRID
+            - LPG
+        color:
+          type: string
+          maxLength: 30
+        mileageKm:
+          type: integer
+          minimum: 0
+      required:
+        - registrationNumber
+        - brand
+        - model
+        - manufactureYear
+        - fuelType
+    VehicleStatusChange:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - AVAILABLE
+            - IN_USE
+            - MAINTENANCE
+            - OUT_OF_SERVICE
+        reason:
+          type: string
+          maxLength: 255
+      required:
+        - status
+    VehicleStatusHistoryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        oldStatus:
+          type: string
+          enum:
+            - AVAILABLE
+            - IN_USE
+            - MAINTENANCE
+            - OUT_OF_SERVICE
+        newStatus:
+          type: string
+          enum:
+            - AVAILABLE
+            - IN_USE
+            - MAINTENANCE
+            - OUT_OF_SERVICE
+        reason:
+          type: string
+        changedBy:
+          type: string
+        changedAt:
+          type: string
+          format: date-time
+    VehiclePage:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vehicle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
